@@ -11,6 +11,14 @@ verge_auth_sdk/*.pyd
 verge_auth_sdk/*.so
 verge_auth_sdk/*.dylib
 
+# Secrets
+.env
+.env.*
+!.env.example
+.pypirc
+*.pem
+*.key
+
 # IDE / Editor
 .vscode/
 .idea/

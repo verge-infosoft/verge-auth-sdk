@@ -268,7 +268,8 @@ def add_central_auth(app: FastAPI):
         path = request.url.path
         normalized_path = path.rstrip("/")
 
-        log(f"Incoming request: {request.method} {request.url}")
+        # Path only: the query string can hold the one-time sign-in code.
+        log(f"Incoming request: {request.method} {path}")
         log(f"Normalized path: {normalized_path}")
 
         # ------------------------------------------------------------
@@ -585,7 +586,6 @@ def add_central_auth(app: FastAPI):
         permission_path = (matched_pattern or route_path).rstrip('/')  # Remove trailing slash for permissions
         required_key = f"{SERVICE_NAME}:{permission_path}:{method}".lower()
 
-        log(f"Request URL: {request.url}")
         log(f"Original path: {original_path}")
         log(f"Route path: {route_path}")
         log(f"Matched pattern: {matched_pattern}")
