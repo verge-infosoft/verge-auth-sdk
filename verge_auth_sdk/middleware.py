@@ -3,6 +3,7 @@ from fastapi.responses import RedirectResponse, JSONResponse
 import httpx
 
 import os
+import time
 
 import asyncio
 
@@ -166,6 +167,18 @@ async def load_public_key(force: bool = False):
 # Main Entry
 # -------------------------------------------------------------------
 
+def _cookie_is_live(value) -> bool:
+    """Whether a session cookie is present and not past its expiry. The signature is not checked here: a forged
+    cookie only skips the code exchange, and is then refused by the normal token check on the next request."""
+    if not value:
+        return False
+    try:
+        claims = jwt.decode(value, options={"verify_signature": False, "verify_exp": False})
+        return float(claims.get("exp", 0)) > time.time()
+    except Exception:
+        return False
+
+
 def add_central_auth(app: FastAPI):
     global AUTH_BASE_URL
     AUTH_BASE_URL = os.getenv("AUTH_BASE_URL", "").rstrip("/")
@@ -286,9 +299,10 @@ def add_central_auth(app: FastAPI):
         if code:
             log("Auth code detected")
 
-            # If cookie already exists → just remove code and go to frontend
-            if request.cookies.get("verge_access"):
-                log("Cookie exists, removing code and redirecting to frontend")
+            # A still-valid cookie means this code was already used (the page asked twice): just drop the code.
+            # An expired or unreadable cookie must NOT skip the exchange, or the person loops back to login forever.
+            if _cookie_is_live(request.cookies.get("verge_access")):
+                log("Valid cookie exists, removing code and redirecting to frontend")
 
                 # Convert API path to frontend path for redirect
                 frontend_path = request.url.path
