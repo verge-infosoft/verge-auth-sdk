@@ -67,14 +67,17 @@ async def send_audit_log(
     method: str,
     ip: str,
     user_agent: str,
+    credentials: dict | None = None,
 ):
     """
     Send audit log to Verge Auth asynchronously.
+    `credentials` are the headers that prove which application this is; Verge Auth refuses a record without them.
     """
     try:
         async with httpx.AsyncClient(timeout=2.0) as client:
-            await client.post(
+            resp = await client.post(
                 f"{auth_base_url}/audit/ingest",
+                headers=credentials or {},
                 json={
                     "user_id": str(user_id),
                     "user_email": user_email,
@@ -90,6 +93,8 @@ async def send_audit_log(
                     "tenant_id": tenant_id,
                 },
             )
+            if resp.status_code >= 400:
+                print(f"[CENTRAL_AUTH] Audit record refused: HTTP {resp.status_code}", flush=True)
     except Exception as e:
         # Don't fail the request if audit logging fails
         print(f"[CENTRAL_AUTH] Audit logging failed: {e}", flush=True)
@@ -658,6 +663,11 @@ def add_central_auth(app: FastAPI):
                     method=method,
                     ip=request.client.host if request.client else "",
                     user_agent=request.headers.get("user-agent", ""),
+                    credentials={
+                        "X-Client-Id": CLIENT_ID or "",
+                        "X-Client-Secret": CLIENT_SECRET or "",
+                        "X-Verge-Service-Secret": VERGE_SERVICE_SECRET or "",
+                    },
                 )
             )
 
